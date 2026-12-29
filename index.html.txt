@@ -1,0 +1,605 @@
+<!doctype html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#09090b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Team Mango" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <title>TEAM MANGO — THE GRIND 2027 (Phase 1)</title>
+  <style>
+    :root {
+      --bg: #09090b;
+      --surface: #121215;
+      --surface-2: #1a1a1f;
+      --border: #2a2a32;
+      --text: #f4f4f5;
+      --muted: #a1a1aa;
+      --orange: #f97316;
+      --amber: #f59e0b;
+      --gold: #eab308;
+      --ok: #22c55e;
+      --warn: #ef4444;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bot: env(safe-area-inset-bottom, 0px);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+      overflow-x: hidden;
+    }
+    .app {
+      min-height: 100dvh;
+      padding-top: calc(var(--safe-top) + 12px);
+      padding-bottom: calc(var(--safe-bot) + 84px);
+      max-width: 540px; margin: 0 auto; padding-inline: 14px;
+    }
+    .topbar {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(9, 9, 11, 0.9); backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: calc(var(--safe-top) + 10px) 14px 10px;
+      margin: 0 -14px 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .brand { font-weight: 800; letter-spacing: 0.04em; font-size: 14px; }
+    .brand span { color: var(--amber); }
+    .pill {
+      font-size: 11px; padding: 4px 8px; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--surface); color: var(--muted);
+    }
+    .pill.online { color: var(--ok); border-color: rgba(34,197,94,.35); }
+    .pill.offline { color: var(--warn); border-color: rgba(239,68,68,.4); }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 14px; margin-bottom: 12px;
+    }
+    .card-title { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .stat-val { font-size: 20px; font-weight: 700; color: var(--text); }
+    .stat-lbl { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .bar { height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; margin-top: 8px; }
+    .bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--orange), var(--gold)); }
+    .btn {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 9px 12px; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .btn.primary { background: linear-gradient(135deg, var(--orange), var(--amber)); color: #09090b; border: none; }
+    .btn.sm { padding: 6px 10px; font-size: 12px; }
+    .btn.danger { border-color: rgba(239,68,68,.5); color: #fca5a5; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 10px; }
+    .chip {
+      white-space: nowrap; padding: 6px 11px; border-radius: 999px; font-size: 12px;
+      border: 1px solid var(--border); background: var(--surface); color: var(--muted); cursor: pointer;
+    }
+    .chip.active { background: rgba(249,115,22,.16); color: var(--gold); border-color: var(--orange); }
+    .quest {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px; margin-bottom: 10px;
+    }
+    .quest-top { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+    .quest-title { font-weight: 700; font-size: 14px; }
+    .meta { font-size: 11px; color: var(--muted); margin-top: 4px; }
+    .badge {
+      font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 6px;
+      background: rgba(245,158,11,.14); color: var(--gold); border: 1px solid rgba(245,158,11,.35);
+    }
+    input, select, textarea {
+      width: 100%; background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 9px 10px; font-size: 13px; margin-bottom: 8px;
+    }
+    .nav {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+      background: rgba(12, 12, 15, 0.96); backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border);
+      padding: 6px 8px calc(var(--safe-bot) + 6px);
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px;
+    }
+    .nav button {
+      background: none; border: none; color: var(--muted); font-size: 10px; font-weight: 600;
+      padding: 6px 2px; border-radius: 10px; cursor: pointer;
+    }
+    .nav button.active { color: var(--gold); background: rgba(249,115,22,.14); }
+    .sheet-bg {
+      position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 40;
+      display: none; align-items: flex-end; justify-content: center;
+    }
+    .sheet-bg.open { display: flex; }
+    .sheet {
+      width: 100%; max-width: 540px; background: var(--surface); border-top: 1px solid var(--border);
+      border-radius: 18px 18px 0 0; padding: 16px; max-height: 80dvh; overflow-y: auto;
+    }
+    .toast {
+      position: fixed; left: 50%; transform: translateX(-50%);
+      bottom: calc(var(--safe-bot) + 78px); z-index: 50;
+      background: #18181b; border: 1px solid var(--amber); color: var(--text);
+      padding: 9px 14px; border-radius: 999px; font-size: 12px; display: none;
+    }
+    .toast.show { display: block; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .list-item { padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+    .list-item:last-child { border-bottom: none; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="topbar">
+      <div>
+        <div class="brand">TEAM MANGO <span>// THE GRIND 2027</span></div>
+        <div class="muted" id="wibClock">Phase 1 · Asia/Jakarta</div>
+      </div>
+      <span class="pill online" id="netPill">ONLINE</span>
+    </div>
+    <main id="view"></main>
+  </div>
+
+  <nav class="nav" aria-label="Navigasi Utama">
+    <button data-nav="command" class="active">Command</button>
+    <button data-nav="quests">Quests</button>
+    <button data-nav="profile">Profile</button>
+    <button data-nav="settings">Settings</button>
+    <button id="btnMore">More</button>
+  </nav>
+
+  <div class="sheet-bg" id="moreSheet">
+    <div class="sheet">
+      <div class="card-title">Modul Lainnya</div>
+      <div class="grid-2" style="margin-bottom:10px">
+        <button class="btn" data-nav="contacts">Contacts & Leads</button>
+        <button class="btn" data-nav="garage">Garage Inventory</button>
+        <button class="btn" data-nav="treasury">Treasury & Comm.</button>
+        <button class="btn" data-nav="reports">Reports & Analytics</button>
+      </div>
+      <button class="btn" style="width:100%" id="closeSheet">Tutup</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const DB_NAME = "TeamMangoDB_v2";
+    const XP_REWARD = { EASY: 50, NORMAL: 100, HARD: 200, EPIC: 350, LEGENDARY: 500 };
+    const ATTRS = ["Discipline", "Prospecting", "Marketing", "Negotiation", "Closing", "Financial Management"];
+    const ACHIEVEMENTS = [
+      { id: "first_blood", name: "First Blood", desc: "Selesaikan 1 quest pertama." },
+      { id: "getting_serious", name: "Getting Serious", desc: "Selesaikan 10 quest." },
+      { id: "consistent_operator", name: "Consistent Operator", desc: "Streak 7 hari berturut-turut." },
+      { id: "the_grinder", name: "The Grinder", desc: "Selesaikan 50 quest." },
+      { id: "iron_discipline", name: "Iron Discipline", desc: "Selesaikan 100 quest." },
+      { id: "level_up", name: "Level Up", desc: "Capai Level 2." },
+      { id: "veteran", name: "Veteran", desc: "Capai Level 5." }
+    ];
+    const INITIAL_TEMPLATES = [
+      ["DAILY", "Publish one used-car content video", "Marketing", "NORMAL"],
+      ["DAILY", "Contact at least 3 potential buyers", "Prospecting", "NORMAL"],
+      ["DAILY", "Complete at least 3 customer follow-ups", "Negotiation", "EASY"],
+      ["DAILY", "Update business prospect records", "Discipline", "EASY"],
+      ["DAILY", "Review today's business activity", "Discipline", "EASY"],
+      ["WEEKLY", "Publish 7 content videos", "Marketing", "HARD"],
+      ["WEEKLY", "Conduct 5 TikTok Live sessions", "Marketing", "HARD"],
+      ["WEEKLY", "Add 10 new qualified prospects", "Prospecting", "HARD"],
+      ["WEEKLY", "Establish 5 new referral connections", "Negotiation", "EPIC"],
+      ["WEEKLY", "Review the weekly sales pipeline", "Financial Management", "NORMAL"],
+      ["BOSS", "Close one vehicle sale", "Closing", "LEGENDARY"],
+      ["BOSS", "Generate one new qualified sales channel", "Prospecting", "EPIC"],
+      ["BOSS", "Complete one major business improvement", "Discipline", "EPIC"],
+      ["ENDURANCE", "Maintain a 7-day business activity streak", "Discipline", "HARD"],
+      ["ENDURANCE", "Maintain a 14-day content publishing streak", "Marketing", "EPIC"],
+      ["ENDURANCE", "Maintain a 30-day business consistency challenge", "Discipline", "LEGENDARY"]
+    ];
+
+    const STORES = [
+      "AppSettings", "CharacterProfile", "XPTransactions", "QuestTemplates",
+      "Quests", "QuestCompletionHistory", "Achievements", "AchievementUnlocks",
+      "DailyReviews", "Contacts", "Leads", "FollowUps", "Vehicles",
+      "InventoryHistory", "SalesTransactions", "CommissionRecords",
+      "BusinessExpenses", "MonthlySeasons", "DailyStreaks"
+    ];
+
+    let db;
+    let activeTab = "command";
+    let questFilter = "ALL";
+
+    const wibDateKey = (d = new Date()) =>
+      new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+
+    const xpNeeded = (lvl) => 500 + lvl * 250;
+    const uid = (p) => `${p}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, 2);
+        req.onupgradeneeded = (e) => {
+          const d = e.target.result;
+          for (const name of STORES) {
+            if (!d.objectStoreNames.contains(name)) {
+              d.createObjectStore(name, { keyPath: "id" });
+            }
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    const txGetAll = (store) => new Promise((res, rej) => {
+      const t = db.transaction(store, "readonly");
+      const r = t.objectStore(store).getAll();
+      r.onsuccess = () => res(r.result || []);
+      r.onerror = () => rej(r.error);
+    });
+
+    const txPut = (store, val) => new Promise((res, rej) => {
+      const t = db.transaction(store, "readwrite");
+      const r = t.objectStore(store).put(val);
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+
+    const txDelete = (store, id) => new Promise((res, rej) => {
+      const t = db.transaction(store, "readwrite");
+      const r = t.objectStore(store).delete(id);
+      r.onsuccess = () => res();
+      r.onerror = () => rej(r.error);
+    });
+
+    async function seedDefaults() {
+      const settings = await txGetAll("AppSettings");
+      if (!settings.some(s => s.id === "main")) {
+        await txPut("AppSettings", {
+          id: "main", currency: "IDR", timezone: "Asia/Jakarta",
+          dateFormat: "DD/MM/YYYY", appearance: "dark", version: "0.2.0-phase1"
+        });
+      }
+      const chars = await txGetAll("CharacterProfile");
+      if (!chars.some(c => c.id === "main")) {
+        const attrs = Object.fromEntries(ATTRS.map(a => [a, 1]));
+        await txPut("CharacterProfile", {
+          id: "main", name: "Main Character", level: 1, totalXP: 0,
+          currentStreak: 0, longestStreak: 0, lastActiveDateWIB: null, attributes: attrs
+        });
+      }
+      const tpls = await txGetAll("QuestTemplates");
+      if (tpls.length === 0) {
+        for (let i = 0; i < INITIAL_TEMPLATES.length; i++) {
+          const [category, title, attribute, difficulty] = INITIAL_TEMPLATES[i];
+          await txPut("QuestTemplates", {
+            id: `tpl_init_${i + 1}`, title, description: "Template awal Team Mango.",
+            category, difficulty, xpReward: XP_REWARD[difficulty],
+            attribute, active: true, isCustom: false, createdAt: new Date().toISOString()
+          });
+        }
+      }
+      const achs = await txGetAll("Achievements");
+      if (achs.length === 0) {
+        for (const a of ACHIEVEMENTS) await txPut("Achievements", a);
+      }
+      await ensureDailyInstances();
+    }
+
+    async function ensureDailyInstances() {
+      const today = wibDateKey();
+      const tpls = (await txGetAll("QuestTemplates")).filter(t => t.active && t.category === "DAILY");
+      const quests = await txGetAll("Quests");
+      for (const tpl of tpls) {
+        const exists = quests.some(q => q.templateId === tpl.id && q.dateKey === today);
+        if (!exists) {
+          await txPut("Quests", {
+            id: uid("q"), templateId: tpl.id, title: tpl.title, description: tpl.description,
+            category: tpl.category, difficulty: tpl.difficulty, xpReward: tpl.xpReward,
+            attribute: tpl.attribute, dateKey: today, status: "Available",
+            completedAt: null, notes: ""
+          });
+        }
+      }
+    }
+
+    function computeLevelState(totalXP) {
+      let level = 1;
+      let remaining = totalXP;
+      while (remaining >= xpNeeded(level)) {
+        remaining -= xpNeeded(level);
+        level += 1;
+      }
+      return { level, xpIntoLevel: remaining, xpForNext: xpNeeded(level) };
+    }
+
+    async function completeQuest(questId) {
+      const quests = await txGetAll("Quests");
+      const q = quests.find(x => x.id === questId);
+      if (!q || q.status === "Completed") return toast("Quest sudah selesai atau tidak ditemukan.");
+
+      const txs = await txGetAll("XPTransactions");
+      if (txs.some(t => t.questId === q.id)) return toast("Cegah duplikasi: XP quest ini sudah tercatat.");
+
+      const history = await txGetAll("QuestCompletionHistory");
+      const chars = await txGetAll("CharacterProfile");
+      const char = chars.find(c => c.id === "main");
+      const today = wibDateKey();
+      const prevLevel = char.level;
+
+      let newStreak = char.currentStreak || 0;
+      if (char.lastActiveDateWIB !== today) {
+        const yesterday = wibDateKey(new Date(Date.now() - 86400000));
+        newStreak = char.lastActiveDateWIB === yesterday ? newStreak + 1 : 1;
+      }
+      const longestStreak = Math.max(char.longestStreak || 0, newStreak);
+
+      const totalXP = (char.totalXP || 0) + q.xpReward;
+      const lvlState = computeLevelState(totalXP);
+
+      const attrs = { ...(char.attributes || {}) };
+      if (q.attribute && ATTRS.includes(q.attribute)) {
+        attrs[q.attribute] = (attrs[q.attribute] || 1) + 1;
+      }
+
+      q.status = "Completed";
+      q.completedAt = new Date().toISOString();
+      await txPut("Quests", q);
+
+      await txPut("QuestCompletionHistory", {
+        id: uid("hist"), questId: q.id, templateId: q.templateId || null,
+        title: q.title, category: q.category, xpAwarded: q.xpReward,
+        dateKey: today, completedAt: q.completedAt
+      });
+
+      await txPut("XPTransactions", {
+        id: uid("xp"), source: `Quest: ${q.title}`, questId: q.id,
+        amount: q.xpReward, timestamp: q.completedAt
+      });
+
+      await txPut("CharacterProfile", {
+        ...char, level: lvlState.level, totalXP,
+        currentStreak: newStreak, longestStreak,
+        lastActiveDateWIB: today, attributes: attrs
+      });
+
+      const totalCompleted = history.length + 1;
+      const unlocks = await txGetAll("AchievementUnlocks");
+      const has = (id) => unlocks.some(u => u.achievementId === id);
+      const tryUnlock = async (id) => {
+        if (!has(id)) {
+          await txPut("AchievementUnlocks", { id: uid("ach"), achievementId: id, unlockedAt: new Date().toISOString() });
+          toast(`Achievement terbuka: ${ACHIEVEMENTS.find(a => a.id === id)?.name}`);
+        }
+      };
+      if (totalCompleted >= 1) await tryUnlock("first_blood");
+      if (totalCompleted >= 10) await tryUnlock("getting_serious");
+      if (newStreak >= 7) await tryUnlock("consistent_operator");
+      if (totalCompleted >= 50) await tryUnlock("the_grinder");
+      if (totalCompleted >= 100) await tryUnlock("iron_discipline");
+      if (lvlState.level >= 2) await tryUnlock("level_up");
+      if (lvlState.level >= 5) await tryUnlock("veteran");
+
+      toast(lvlState.level > prevLevel ? `LEVEL UP! Sekarang Level ${lvlState.level}` : `+${q.xpReward} XP tercatat`);
+      render();
+    }
+
+    async function render() {
+      const [charArr, quests, history, tpls, unlocks, reviews, settingsArr, xpTxs] = await Promise.all([
+        txGetAll("CharacterProfile"), txGetAll("Quests"), txGetAll("QuestCompletionHistory"),
+        txGetAll("QuestTemplates"), txGetAll("AchievementUnlocks"), txGetAll("DailyReviews"),
+        txGetAll("AppSettings"), txGetAll("XPTransactions")
+      ]);
+      const char = charArr[0] || { name: "Main Character", level: 1, totalXP: 0, currentStreak: 0, longestStreak: 0, attributes: {} };
+      const settings = settingsArr[0] || { currency: "IDR", timezone: "Asia/Jakarta", dateFormat: "DD/MM/YYYY", version: "0.2.0-phase1" };
+      const lvl = computeLevelState(char.totalXP || 0);
+      const today = wibDateKey();
+      const todayQuests = quests.filter(q => q.dateKey === today);
+      const doneToday = todayQuests.filter(q => q.status === "Completed").length;
+      const view = document.getElementById("view");
+
+      if (activeTab === "command") {
+        const pct = Math.min(100, Math.round((lvl.xpIntoLevel / lvl.xpForNext) * 100));
+        view.innerHTML = `
+          <div class="card">
+            <div class="card-title">Character Status</div>
+            <div class="row" style="justify-content:space-between">
+              <div><div style="font-size:18px;font-weight:800">${char.name}</div><div class="muted">Level ${lvl.level} · Streak ${char.currentStreak} hari (Terbaik: ${char.longestStreak})</div></div>
+              <span class="badge">${char.totalXP} XP</span>
+            </div>
+            <div class="bar"><i style="width:${pct}%"></i></div>
+            <div class="muted" style="margin-top:6px">${lvl.xpIntoLevel} / ${lvl.xpForNext} XP ke Level ${lvl.level + 1} · Total Quest Selesai: ${history.length}</div>
+          </div>
+          <div class="card">
+            <div class="card-title">Today's Operations (${today})</div>
+            <div class="grid-2">
+              <div><div class="stat-val">${doneToday}/${todayQuests.length}</div><div class="stat-lbl">Quest Selesai Hari Ini</div></div>
+              <div><div class="stat-val">${Math.max(0, todayQuests.length - doneToday)}</div><div class="stat-lbl">Quest Tersisa</div></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-title">Business Snapshot (Live DB)</div>
+            <div class="grid-2">
+              <div><div class="stat-val">0</div><div class="stat-lbl">New Contacts Today</div></div>
+              <div><div class="stat-val">0</div><div class="stat-lbl">Active Leads</div></div>
+              <div><div class="stat-val">0</div><div class="stat-lbl">Sales This Month</div></div>
+              <div><div class="stat-val">Rp 0</div><div class="stat-lbl">Commission Received</div></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-title">Daily Review (Opsional)</div>
+            <input id="revDone" placeholder="Apa yang berhasil dicapai hari ini?" />
+            <input id="revMiss" placeholder="Apa yang belum tercapai?" />
+            <input id="revObs" placeholder="Hambatan terbesar?" />
+            <input id="revNext" placeholder="Yang akan diperbaiki besok?" />
+            <button class="btn primary" id="saveReview">Simpan Daily Review</button>
+            <div class="muted" style="margin-top:8px">Review tersimpan: ${reviews.length} catatan</div>
+          </div>
+        `;
+        document.getElementById("saveReview").onclick = async () => {
+          const done = revDone.value.trim(), miss = revMiss.value.trim(), obs = revObs.value.trim(), next = revNext.value.trim();
+          if (!done && !miss && !obs && !next) return toast("Review kosong tidak disimpan.");
+          await txPut("DailyReviews", { id: uid("rev"), dateKey: today, done, miss, obs, next, createdAt: new Date().toISOString() });
+          toast("Daily review tersimpan.");
+          render();
+        };
+      } else if (activeTab === "quests") {
+        const filters = ["ALL", "DAILY", "WEEKLY", "BOSS", "ENDURANCE", "COMPLETED"];
+        const filtered = quests.filter(q => {
+          if (questFilter === "ALL") return q.status !== "Completed";
+          if (questFilter === "COMPLETED") return q.status === "Completed";
+          return q.category === questFilter && q.status !== "Completed";
+        });
+        view.innerHTML = `
+          <div class="chips">${filters.map(f => `<button class="chip ${questFilter===f?"active":""}" data-f="${f}">${f}</button>`).join("")}</div>
+          <div class="card">
+            <div class="card-title">Buat Custom Quest</div>
+            <input id="qTitle" placeholder="Judul quest" />
+            <div class="grid-2">
+              <select id="qCat"><option>DAILY</option><option>WEEKLY</option><option>BOSS</option><option>ENDURANCE</option></select>
+              <select id="qDiff"><option value="EASY">EASY (50 XP)</option><option value="NORMAL" selected>NORMAL (100 XP)</option><option value="HARD">HARD (200 XP)</option><option value="EPIC">EPIC (350 XP)</option><option value="LEGENDARY">LEGENDARY (500 XP)</option></select>
+            </div>
+            <select id="qAttr">${ATTRS.map(a => `<option>${a}</option>`).join("")}</select>
+            <button class="btn primary" id="addQuest">Tambah Quest</button>
+          </div>
+          ${filtered.length ? filtered.map(q => `
+            <div class="quest">
+              <div class="quest-top">
+                <div>
+                  <div class="quest-title">${q.title}</div>
+                  <div class="meta">${q.category} · ${q.difficulty} · ${q.attribute || "General"} · ${q.dateKey}</div>
+                </div>
+                <span class="badge">+${q.xpReward} XP</span>
+              </div>
+              <div class="row" style="margin-top:10px">
+                ${q.status !== "Completed" ? `<button class="btn sm primary" data-done="${q.id}">Selesaikan</button>` : `<span class="muted">Selesai</span>`}
+              </div>
+            </div>
+          `).join("") : `<div class="card"><div class="muted">Tidak ada quest pada filter ini.</div></div>`}
+          <div class="card">
+            <div class="card-title">Quest Templates (${tpls.length})</div>
+            ${tpls.map(t => `
+              <div class="list-item row" style="justify-content:space-between">
+                <div><b>${t.title}</b><div class="muted">${t.category} · ${t.xpReward} XP</div></div>
+                <button class="btn sm danger" data-deltpl="${t.id}">Hapus</button>
+              </div>
+            `).join("")}
+          </div>
+        `;
+        document.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { questFilter = b.dataset.f; render(); });
+        document.getElementById("addQuest").onclick = async () => {
+          const title = qTitle.value.trim();
+          if (!title) return toast("Isi judul quest dulu.");
+          const diff = qDiff.value;
+          await txPut("Quests", {
+            id: uid("q"), templateId: null, title, description: "Custom quest",
+            category: qCat.value, difficulty: diff, xpReward: XP_REWARD[diff],
+            attribute: qAttr.value, dateKey: today, status: "Available", completedAt: null
+          });
+          toast("Quest ditambahkan.");
+          render();
+        };
+        document.querySelectorAll("[data-done]").forEach(b => b.onclick = () => completeQuest(b.dataset.done));
+        document.querySelectorAll("[data-deltpl]").forEach(b => b.onclick = async () => {
+          await txDelete("QuestTemplates", b.dataset.deltpl);
+          toast("Template dihapus (riwayat tetap aman).");
+          render();
+        });
+      } else if (activeTab === "profile") {
+        view.innerHTML = `
+          <div class="card">
+            <div class="card-title">Character Attributes</div>
+            ${ATTRS.map(a => `<div class="list-item row" style="justify-content:space-between"><span>${a}</span><b>Lv. ${char.attributes?.[a] || 1}</b></div>`).join("")}
+          </div>
+          <div class="card">
+            <div class="card-title">Achievements (${unlocks.length}/${ACHIEVEMENTS.length})</div>
+            ${ACHIEVEMENTS.map(a => {
+              const ok = unlocks.some(u => u.achievementId === a.id);
+              return `<div class="list-item"><b>${a.name}</b> <span class="badge">${ok ? "UNLOCKED" : "LOCKED"}</span><div class="muted">${a.desc}</div></div>`;
+            }).join("")}
+          </div>
+          <div class="card">
+            <div class="card-title">XP Transactions (${xpTxs.length})</div>
+            ${xpTxs.slice().reverse().slice(0, 10).map(x => `<div class="list-item"><b>+${x.amount} XP</b> · ${x.source}<div class="muted">${x.timestamp}</div></div>`).join("") || `<div class="muted">Belum ada transaksi XP.</div>`}
+          </div>
+        `;
+      } else if (activeTab === "settings") {
+        view.innerHTML = `
+          <div class="card">
+            <div class="card-title">Application Settings</div>
+            <div class="list-item">Currency: <b>${settings.currency}</b></div>
+            <div class="list-item">Timezone: <b>${settings.timezone}</b></div>
+            <div class="list-item">Date Format: <b>${settings.dateFormat}</b></div>
+            <div class="list-item">Version: <b>${settings.version}</b></div>
+            <div class="row" style="margin-top:12px">
+              <button class="btn primary" id="exportBtn">Backup JSON</button>
+              <button class="btn" id="reseedBtn">Pastikan Template Harian</button>
+            </div>
+          </div>
+        `;
+        document.getElementById("exportBtn").onclick = async () => {
+          const dump = {};
+          for (const s of STORES) dump[s] = await txGetAll(s);
+          const blob = new Blob([JSON.stringify(dump, null, 2)], { type: "application/json" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url; a.download = `team-mango-backup-${today}.json`; a.click();
+          URL.revokeObjectURL(url);
+          toast("Backup JSON diunduh.");
+        };
+        document.getElementById("reseedBtn").onclick = async () => { await ensureDailyInstances(); toast("Quest harian dicek."); render(); };
+      } else {
+        const titles = {
+          contacts: "Contacts & Leads",
+          garage: "Garage Inventory",
+          treasury: "Treasury & Commission",
+          reports: "Reports & Analytics"
+        };
+        view.innerHTML = `
+          <div class="card">
+            <div class="card-title">${titles[activeTab] || "Module"}</div>
+            <div style="font-weight:700;margin-bottom:6px">Placeholder Fase Berikutnya</div>
+            <div class="muted">Struktur database sudah siap di IndexedDB; modul bisnis penuh akan diaktifkan setelah Phase 1 selesai diuji.</div>
+          </div>
+        `;
+      }
+    }
+
+    function setNav(tab) {
+      activeTab = tab;
+      document.querySelectorAll(".nav button[data-nav]").forEach(b => b.classList.toggle("active", b.dataset.nav === tab));
+      document.getElementById("moreSheet").classList.remove("open");
+      render();
+    }
+
+    document.querySelectorAll("[data-nav]").forEach(b => b.onclick = () => setNav(b.dataset.nav));
+    document.getElementById("btnMore").onclick = () => document.getElementById("moreSheet").classList.add("open");
+    document.getElementById("closeSheet").onclick = () => document.getElementById("moreSheet").classList.remove("open");
+
+    const syncNet = () => {
+      const pill = document.getElementById("netPill");
+      pill.textContent = navigator.onLine ? "ONLINE" : "OFFLINE";
+      pill.className = `pill ${navigator.onLine ? "online" : "offline"}`;
+    };
+    window.addEventListener("online", syncNet);
+    window.addEventListener("offline", syncNet);
+
+    (async () => {
+      syncNet();
+      db = await openDB();
+      await seedDefaults();
+      render();
+    })();
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch((err) => {
+      console.warn("SW registration failed:", err);
+    });
+  });
+}
+  </script>
+</body>
+</html>
