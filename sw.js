@@ -1,4 +1,4 @@
-const CACHE_NAME = "team-mango-shell-v1";
+const CACHE_NAME = "team-mango-shell-v2";
 const APP_SHELL = [
   "./",
   "./index.html",
