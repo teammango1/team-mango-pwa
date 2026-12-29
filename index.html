@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-title" content="Team Mango" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>TEAM MANGO — THE GRIND 2027 (Phase 1)</title>
+  <title>TEAM MANGO — THE GRIND 2027 (Phase 2.1)</title>
   <style>
     :root {
       --bg: #09090b;
@@ -123,6 +123,33 @@
     .muted { color: var(--muted); font-size: 12px; }
     .list-item { padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
     .list-item:last-child { border-bottom: none; }
+
+    .search-box { position: relative; margin-bottom: 8px; }
+    .danger-note {
+      background: rgba(239,68,68,.12); border: 1px solid rgba(239,68,68,.4);
+      color: #fecaca; border-radius: 10px; padding: 10px; font-size: 12px; margin-bottom: 10px;
+    }
+    .warn-note {
+      background: rgba(245,158,11,.14); border: 1px solid rgba(245,158,11,.45);
+      color: #fde68a; border-radius: 10px; padding: 10px; font-size: 12px; margin-bottom: 10px;
+    }
+    .ok-note {
+      background: rgba(34,197,94,.12); border: 1px solid rgba(34,197,94,.4);
+      color: #bbf7d0; border-radius: 10px; padding: 10px; font-size: 12px; margin-bottom: 10px;
+    }
+    .kv { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .kv b { color: var(--text); font-weight: 600; }
+    .contact-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px; margin-bottom: 10px;
+    }
+    .contact-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .contact-name { font-weight: 700; font-size: 14px; }
+    .pill-src {
+      font-size: 10px; padding: 2px 7px; border-radius: 999px;
+      border: 1px solid var(--border); color: var(--muted); background: var(--surface-2);
+    }
+
   </style>
 </head>
 <body>
@@ -218,19 +245,137 @@
       toast._t = setTimeout(() => el.classList.remove("show"), 2600);
     }
 
+
+    const DB_VERSION = 3;
+    const CONTACT_SOURCES = [
+      "WhatsApp", "Walk-in", "Referral", "Marketplace",
+      "TikTok", "Instagram", "Facebook", "Lainnya"
+    ];
+
+    let contactState = {
+      view: "list", // list | detail | form
+      selectedId: null,
+      editingId: null,
+      search: "",
+      city: "ALL",
+      source: "ALL",
+      limit: 30,
+      duplicateMatch: null,
+      duplicateBypassed: false,
+      deleteConfirmId: null,
+      submitting: false,
+      migrationBanner: ""
+    };
+
+    function escapeHTML(val) {
+      return String(val ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function normalizePhoneWA(raw) {
+      const digits = String(raw ?? "").replace(/[^0-9]/g, "");
+      if (!digits) return "";
+      if (digits.startsWith("62")) return digits;
+      if (digits.startsWith("0")) return "62" + digits.slice(1);
+      if (digits.startsWith("8")) return "62" + digits;
+      return digits;
+    }
+
+    function isReasonablePhone(raw) {
+      const norm = normalizePhoneWA(raw);
+      return norm.length >= 8 && norm.length <= 16;
+    }
+
+    function generateUUID() {
+      if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+        return crypto.randomUUID();
+      }
+      return "ct_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 10);
+    }
+
+    function formatWIBTimestamp(iso) {
+      if (!iso) return "-";
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return escapeHTML(iso);
+      return new Intl.DateTimeFormat("id-ID", {
+        timeZone: "Asia/Jakarta",
+        dateStyle: "medium",
+        timeStyle: "short"
+      }).format(d) + " WIB";
+    }
+
+    function ensureIndex(store, indexName, keyPath, options = {}) {
+      if (!store.indexNames.contains(indexName)) {
+        store.createIndex(indexName, keyPath, options);
+      }
+    }
+
     function openDB() {
       return new Promise((resolve, reject) => {
-        const req = indexedDB.open(DB_NAME, 2);
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onblocked = () => {
+          contactState.migrationBanner = "Upgrade database tertahan oleh tab lain. Tutup tab Team Mango yang lain lalu muat ulang.";
+          toast(contactState.migrationBanner);
+        };
         req.onupgradeneeded = (e) => {
           const d = e.target.result;
+          const tx = e.target.transaction;
           for (const name of STORES) {
             if (!d.objectStoreNames.contains(name)) {
               d.createObjectStore(name, { keyPath: "id" });
             }
           }
+          if (d.objectStoreNames.contains("Contacts")) {
+            const cStore = tx.objectStore("Contacts");
+            ensureIndex(cStore, "normalizedPhone", "normalizedPhone", { unique: false });
+            ensureIndex(cStore, "fullName", "fullName", { unique: false });
+            ensureIndex(cStore, "updatedAt", "updatedAt", { unique: false });
+            // Backfill normalizedPhone for existing contacts without breaking migration
+            cStore.openCursor().onsuccess = (ev) => {
+              const cursor = ev.target.result;
+              if (!cursor) return;
+              const rec = cursor.value;
+              if (rec && typeof rec === "object") {
+                const norm = normalizePhoneWA(rec.normalizedPhone || rec.phone || "");
+                if (!rec.normalizedPhone || rec.normalizedPhone !== norm) {
+                  const updated = { ...rec, normalizedPhone: norm, phone: rec.phone || norm };
+                  cursor.update(updated);
+                }
+              }
+              cursor.continue();
+            };
+          }
+          if (d.objectStoreNames.contains("Leads")) {
+            const lStore = tx.objectStore("Leads");
+            ensureIndex(lStore, "contactId", "contactId", { unique: false });
+            ensureIndex(lStore, "status", "status", { unique: false });
+            ensureIndex(lStore, "temperature", "temperature", { unique: false });
+            ensureIndex(lStore, "nextFollowUpAt", "nextFollowUpAt", { unique: false });
+          }
+          if (d.objectStoreNames.contains("FollowUps")) {
+            const fStore = tx.objectStore("FollowUps");
+            ensureIndex(fStore, "leadId", "leadId", { unique: false });
+            ensureIndex(fStore, "contactId", "contactId", { unique: false });
+            ensureIndex(fStore, "status", "status", { unique: false });
+            ensureIndex(fStore, "scheduledAt", "scheduledAt", { unique: false });
+          }
         };
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
+        req.onsuccess = () => {
+          const conn = req.result;
+          conn.onversionchange = () => {
+            contactState.migrationBanner = "Versi database berubah di tab lain. Muat ulang aplikasi.";
+            toast(contactState.migrationBanner);
+          };
+          resolve(conn);
+        };
+        req.onerror = () => {
+          contactState.migrationBanner = "Gagal membuka database TeamMangoDB_v2. Data lama tidak dihapus.";
+          reject(req.error);
+        };
       });
     }
 
@@ -388,16 +533,18 @@
     }
 
     async function render() {
-      const [charArr, quests, history, tpls, unlocks, reviews, settingsArr, xpTxs] = await Promise.all([
+      const [charArr, quests, history, tpls, unlocks, reviews, settingsArr, xpTxs, contactsAll, leadsAll] = await Promise.all([
         txGetAll("CharacterProfile"), txGetAll("Quests"), txGetAll("QuestCompletionHistory"),
         txGetAll("QuestTemplates"), txGetAll("AchievementUnlocks"), txGetAll("DailyReviews"),
-        txGetAll("AppSettings"), txGetAll("XPTransactions")
+        txGetAll("AppSettings"), txGetAll("XPTransactions"), txGetAll("Contacts"), txGetAll("Leads")
       ]);
       const char = charArr[0] || { name: "Main Character", level: 1, totalXP: 0, currentStreak: 0, longestStreak: 0, attributes: {} };
       const settings = settingsArr[0] || { currency: "IDR", timezone: "Asia/Jakarta", dateFormat: "DD/MM/YYYY", version: "0.2.0-phase1" };
       const lvl = computeLevelState(char.totalXP || 0);
       const today = wibDateKey();
       const todayQuests = quests.filter(q => q.dateKey === today);
+      const newContactsToday = contactsAll.filter(c => wibDateKey(new Date(c.createdAt || 0)) === today).length;
+      const activeLeadsCount = leadsAll.filter(l => !["WON", "LOST", "CLOSED"].includes(String(l.status || "").toUpperCase())).length;
       const doneToday = todayQuests.filter(q => q.status === "Completed").length;
       const view = document.getElementById("view");
 
@@ -423,8 +570,8 @@
           <div class="card">
             <div class="card-title">Business Snapshot (Live DB)</div>
             <div class="grid-2">
-              <div><div class="stat-val">0</div><div class="stat-lbl">New Contacts Today</div></div>
-              <div><div class="stat-val">0</div><div class="stat-lbl">Active Leads</div></div>
+              <div><div class="stat-val">${newContactsToday}</div><div class="stat-lbl">New Contacts Today</div></div>
+              <div><div class="stat-val">${activeLeadsCount}</div><div class="stat-lbl">Active Leads</div></div>
               <div><div class="stat-val">0</div><div class="stat-lbl">Sales This Month</div></div>
               <div><div class="stat-val">Rp 0</div><div class="stat-lbl">Commission Received</div></div>
             </div>
@@ -536,13 +683,25 @@
             <div class="list-item">Version: <b>${settings.version}</b></div>
             <div class="row" style="margin-top:12px">
               <button class="btn primary" id="exportBtn">Backup JSON</button>
+              <button class="btn" id="importBtn">Restore JSON</button>
               <button class="btn" id="reseedBtn">Pastikan Template Harian</button>
             </div>
+            <input type="file" id="restoreFileInput" accept="application/json,.json" style="display:none" />
           </div>
         `;
         document.getElementById("exportBtn").onclick = async () => {
-          const dump = {};
-          for (const s of STORES) dump[s] = await txGetAll(s);
+          const storesData = {};
+          for (const s of STORES) storesData[s] = await txGetAll(s);
+          const dump = {
+            _meta: {
+              app: "TEAM MANGO — THE GRIND 2027",
+              dbName: DB_NAME,
+              dbVersion: DB_VERSION,
+              exportedAt: new Date().toISOString(),
+              timezone: "Asia/Jakarta"
+            },
+            ...storesData
+          };
           const blob = new Blob([JSON.stringify(dump, null, 2)], { type: "application/json" });
           const url = URL.createObjectURL(blob);
           const a = document.createElement("a");
@@ -550,9 +709,368 @@
           URL.revokeObjectURL(url);
           toast("Backup JSON diunduh.");
         };
+
+        document.getElementById("importBtn").onclick = () => document.getElementById("restoreFileInput").click();
+        document.getElementById("restoreFileInput").onchange = async (ev) => {
+          const file = ev.target.files && ev.target.files[0];
+          if (!file) return;
+          try {
+            const parsed = JSON.parse(await file.text());
+            const payload = parsed && typeof parsed === "object" ? (parsed.stores || parsed) : null;
+            if (!payload || typeof payload !== "object") return toast("Format backup JSON tidak valid.");
+            let restoredCount = 0;
+            for (const s of STORES) {
+              const rows = Array.isArray(payload[s]) ? payload[s] : null;
+              if (!rows) continue;
+              for (const item of rows) {
+                if (!item || typeof item !== "object" || !item.id) continue;
+                const record = s === "Contacts"
+                  ? {
+                      ...item,
+                      phone: String(item.phone || item.normalizedPhone || ""),
+                      normalizedPhone: normalizePhoneWA(item.normalizedPhone || item.phone || ""),
+                      createdAt: item.createdAt || new Date().toISOString(),
+                      updatedAt: item.updatedAt || item.createdAt || new Date().toISOString()
+                    }
+                  : item;
+                await txPut(s, record);
+                restoredCount += 1;
+              }
+            }
+            ev.target.value = "";
+            toast(`Restore selesai (${restoredCount} record diperbarui). Data lain tetap aman.`);
+            render();
+          } catch (err) {
+            ev.target.value = "";
+            toast("Gagal membaca file backup JSON.");
+          }
+        };
         document.getElementById("reseedBtn").onclick = async () => { await ensureDailyInstances(); toast("Quest harian dicek."); render(); };
-      } else {
-        const titles = {
+      } else if (activeTab === "contacts") {
+        const leadsByContact = {};
+        for (const l of leadsAll) {
+          if (!l || !l.contactId) continue;
+          if (!leadsByContact[l.contactId]) leadsByContact[l.contactId] = [];
+          leadsByContact[l.contactId].push(l);
+        }
+
+        const cities = Array.from(new Set(contactsAll.map(c => (c.city || "").trim()).filter(Boolean))).sort();
+        const bannerHtml = contactState.migrationBanner
+          ? `<div class="warn-note">${escapeHTML(contactState.migrationBanner)}</div>`
+          : "";
+
+        if (contactState.view === "form") {
+          const editing = contactState.editingId
+            ? contactsAll.find(c => c.id === contactState.editingId)
+            : null;
+          const dup = contactState.duplicateMatch;
+          view.innerHTML = `
+            ${bannerHtml}
+            <div class="card">
+              <div class="row" style="justify-content:space-between;margin-bottom:8px">
+                <div class="card-title" style="margin:0">${editing ? "Edit Kontak" : "Tambah Kontak Baru"}</div>
+                <button class="btn sm" id="cCancelForm">Kembali</button>
+              </div>
+              <label class="muted">Nama Lengkap *</label>
+              <input id="cFullName" maxlength="120" value="${escapeHTML(editing?.fullName || "")}" placeholder="Contoh: Budi Santoso" />
+              <label class="muted">Nomor WhatsApp *</label>
+              <input id="cPhone" inputmode="tel" maxlength="30" value="${escapeHTML(editing?.phone || "")}" placeholder="Contoh: 081234567890 atau +6281234567890" />
+              <label class="muted">Kota (Opsional)</label>
+              <input id="cCity" maxlength="80" value="${escapeHTML(editing?.city || "")}" placeholder="Contoh: Banyuwangi" />
+              <label class="muted">Sumber Kontak</label>
+              <select id="cSource">
+                ${CONTACT_SOURCES.map(src => `<option value="${src}" ${(editing?.source || "WhatsApp") === src ? "selected" : ""}>${src}</option>`).join("")}
+              </select>
+              <label class="muted">Catatan (Opsional)</label>
+              <textarea id="cNotes" rows="3" maxlength="1000" placeholder="Catatan singkat preferensi pelanggan...">${escapeHTML(editing?.notes || "")}</textarea>
+              ${dup ? `
+                <div class="warn-note">
+                  <b>Peringatan Duplikasi Nomor:</b> Nomor ini sudah terdaftar atas nama <b>${escapeHTML(dup.fullName || "Tanpa Nama")}</b> (${escapeHTML(dup.phone || dup.normalizedPhone || "")}).
+                  <div class="row" style="margin-top:8px">
+                    <button class="btn sm" id="cOpenDup" data-open-id="${escapeHTML(dup.id)}">Buka Kontak Tersebut</button>
+                    <button class="btn sm primary" id="cForceSave">Tetap Simpan Kontak Baru</button>
+                  </div>
+                </div>
+              ` : ""}
+              <div class="row" style="margin-top:6px">
+                <button class="btn primary" id="cSaveBtn" ${contactState.submitting ? "disabled" : ""}>
+                  ${contactState.submitting ? "Menyimpan..." : (editing ? "Simpan Perubahan" : "Simpan Kontak")}
+                </button>
+              </div>
+            </div>
+          `;
+          document.getElementById("cCancelForm").onclick = () => {
+            contactState.view = editing ? "detail" : "list";
+            contactState.duplicateMatch = null;
+            contactState.duplicateBypassed = false;
+            render();
+          };
+          if (dup) {
+            document.getElementById("cOpenDup").onclick = () => {
+              contactState.selectedId = dup.id;
+              contactState.view = "detail";
+              contactState.duplicateMatch = null;
+              contactState.duplicateBypassed = false;
+              render();
+            };
+            document.getElementById("cForceSave").onclick = () => {
+              contactState.duplicateBypassed = true;
+              document.getElementById("cSaveBtn").click();
+            };
+          }
+          document.getElementById("cSaveBtn").onclick = async () => {
+            if (contactState.submitting) return;
+            const fullName = document.getElementById("cFullName").value.trim();
+            const phone = document.getElementById("cPhone").value.trim();
+            const city = document.getElementById("cCity").value.trim();
+            const source = CONTACT_SOURCES.includes(document.getElementById("cSource").value)
+              ? document.getElementById("cSource").value
+              : "Lainnya";
+            const notes = document.getElementById("cNotes").value.trim();
+
+            if (!fullName) return toast("Nama lengkap wajib diisi.");
+            if (!phone || !isReasonablePhone(phone)) {
+              return toast("Nomor WhatsApp tidak valid (minimal 8 digit).");
+            }
+            const normalizedPhone = normalizePhoneWA(phone);
+
+            const match = contactsAll.find(c =>
+              c.id !== (editing?.id || "") &&
+              normalizePhoneWA(c.normalizedPhone || c.phone || "") === normalizedPhone
+            );
+            if (match && !contactState.duplicateBypassed) {
+              contactState.duplicateMatch = match;
+              render();
+              return;
+            }
+
+            contactState.submitting = true;
+            const nowIso = new Date().toISOString();
+            try {
+              const record = {
+                id: editing ? editing.id : generateUUID(),
+                fullName,
+                phone,
+                normalizedPhone,
+                city,
+                source,
+                notes,
+                createdAt: editing ? (editing.createdAt || nowIso) : nowIso,
+                updatedAt: nowIso
+              };
+              await txPut("Contacts", record);
+              contactState.selectedId = record.id;
+              contactState.editingId = null;
+              contactState.duplicateMatch = null;
+              contactState.duplicateBypassed = false;
+              contactState.view = "detail";
+              toast(editing ? "Kontak diperbarui." : "Kontak baru tersimpan.");
+            } finally {
+              contactState.submitting = false;
+              render();
+            }
+          };
+        } else if (contactState.view === "detail") {
+          const c = contactsAll.find(x => x.id === contactState.selectedId);
+          if (!c) {
+            contactState.view = "list";
+            return render();
+          }
+          const linkedLeads = leadsByContact[c.id] || [];
+          const activeLinked = linkedLeads.filter(l => !["WON", "LOST", "CLOSED"].includes(String(l.status || "").toUpperCase())).length;
+          const waDigits = normalizePhoneWA(c.normalizedPhone || c.phone || "");
+          const waUrl = `https://wa.me/${encodeURIComponent(waDigits)}`;
+
+          view.innerHTML = `
+            ${bannerHtml}
+            <div class="card">
+              <div class="row" style="justify-content:space-between;margin-bottom:8px">
+                <button class="btn sm" id="cBackList">← Daftar Kontak</button>
+                <span class="pill-src">${escapeHTML(c.source || "Lainnya")}</span>
+              </div>
+              <div style="font-size:18px;font-weight:800">${escapeHTML(c.fullName)}</div>
+              <div class="kv"><b>Nomor WhatsApp:</b> ${escapeHTML(c.phone || "-")} <span class="muted">(${escapeHTML(waDigits || "-")})</span></div>
+              <div class="kv"><b>Kota:</b> ${escapeHTML(c.city || "-")}</div>
+              <div class="kv"><b>Lead Terhubung:</b> ${linkedLeads.length} total · ${activeLinked} aktif</div>
+              <div class="kv"><b>Dibuat:</b> ${formatWIBTimestamp(c.createdAt)}</div>
+              <div class="kv"><b>Terakhir Diperbarui:</b> ${formatWIBTimestamp(c.updatedAt)}</div>
+              <div class="kv"><b>Catatan:</b> ${escapeHTML(c.notes || "-")}</div>
+              <div class="row" style="margin-top:12px">
+                <button class="btn sm primary" id="cEditBtn">Edit Kontak</button>
+                <button class="btn sm" id="cCopyWa">Salin WA</button>
+                <a class="btn sm" href="${waUrl}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Buka WA</a>
+                <button class="btn sm danger" id="cDeleteBtn">Hapus</button>
+              </div>
+              ${contactState.deleteConfirmId === c.id ? `
+                <div class="danger-note" style="margin-top:10px">
+                  ${linkedLeads.length > 0
+                    ? `Kontak tidak dapat dihapus karena memiliki riwayat peluang penjualan (${linkedLeads.length} Lead).`
+                    : `Yakin menghapus kontak <b>${escapeHTML(c.fullName)}</b>? Tindakan ini tidak dapat dibatalkan.`}
+                  <div class="row" style="margin-top:8px">
+                    ${linkedLeads.length === 0 ? `<button class="btn sm danger" id="cConfirmDel">Ya, Hapus Kontak</button>` : ""}
+                    <button class="btn sm" id="cCancelDel">Batal</button>
+                  </div>
+                </div>
+              ` : ""}
+            </div>
+          `;
+          document.getElementById("cBackList").onclick = () => {
+            contactState.view = "list";
+            contactState.deleteConfirmId = null;
+            render();
+          };
+          document.getElementById("cEditBtn").onclick = () => {
+            contactState.editingId = c.id;
+            contactState.duplicateMatch = null;
+            contactState.duplicateBypassed = false;
+            contactState.view = "form";
+            render();
+          };
+          document.getElementById("cCopyWa").onclick = async () => {
+            const val = c.phone || waDigits;
+            try {
+              if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(val);
+                toast("Nomor WhatsApp disalin.");
+              } else {
+                toast("Clipboard tidak tersedia di perangkat ini.");
+              }
+            } catch (_) {
+              toast("Gagal menyalin nomor WhatsApp.");
+            }
+          };
+          document.getElementById("cDeleteBtn").onclick = () => {
+            contactState.deleteConfirmId = c.id;
+            render();
+          };
+          const cancelDel = document.getElementById("cCancelDel");
+          if (cancelDel) cancelDel.onclick = () => { contactState.deleteConfirmId = null; render(); };
+          const confirmDel = document.getElementById("cConfirmDel");
+          if (confirmDel) {
+            confirmDel.onclick = async () => {
+              if (contactState.submitting) return;
+              contactState.submitting = true;
+              try {
+                const latestLeads = await txGetAll("Leads");
+                if (latestLeads.some(l => l.contactId === c.id)) {
+                  toast("Kontak tidak dapat dihapus karena memiliki riwayat peluang penjualan.");
+                  return;
+                }
+                await txDelete("Contacts", c.id);
+                contactState.deleteConfirmId = null;
+                contactState.selectedId = null;
+                contactState.view = "list";
+                toast("Kontak dihapus.");
+              } finally {
+                contactState.submitting = false;
+                render();
+              }
+            };
+          }
+        } else {
+          const q = contactState.search.trim().toLowerCase();
+          const qDigits = normalizePhoneWA(contactState.search);
+          const filtered = contactsAll
+            .filter(c => {
+              if (contactState.city !== "ALL" && (c.city || "").trim() !== contactState.city) return false;
+              if (contactState.source !== "ALL" && (c.source || "Lainnya") !== contactState.source) return false;
+              if (!q) return true;
+              const nameMatch = String(c.fullName || "").toLowerCase().includes(q);
+              const phoneRawMatch = String(c.phone || "").toLowerCase().includes(q);
+              const phoneNorm = normalizePhoneWA(c.normalizedPhone || c.phone || "");
+              const phoneNormMatch = qDigits ? phoneNorm.includes(qDigits) : false;
+              return nameMatch || phoneRawMatch || phoneNormMatch;
+            })
+            .sort((a, b) => String(b.updatedAt || b.createdAt || "").localeCompare(String(a.updatedAt || a.createdAt || "")));
+
+          const visible = filtered.slice(0, contactState.limit);
+
+          view.innerHTML = `
+            ${bannerHtml}
+            <div class="card">
+              <div class="row" style="justify-content:space-between;margin-bottom:8px">
+                <div>
+                  <div class="card-title" style="margin:0">Contacts (${filtered.length}/${contactsAll.length})</div>
+                </div>
+                <button class="btn sm primary" id="cAddBtn">+ Kontak</button>
+              </div>
+              <input id="cSearch" value="${escapeHTML(contactState.search)}" placeholder="Cari nama atau nomor WhatsApp..." />
+              <div class="grid-2">
+                <select id="cFilterCity">
+                  <option value="ALL">Semua Kota</option>
+                  ${cities.map(ct => `<option value="${escapeHTML(ct)}" ${contactState.city === ct ? "selected" : ""}>${escapeHTML(ct)}</option>`).join("")}
+                </select>
+                <select id="cFilterSource">
+                  <option value="ALL">Semua Sumber</option>
+                  ${CONTACT_SOURCES.map(src => `<option value="${src}" ${contactState.source === src ? "selected" : ""}>${src}</option>`).join("")}
+                </select>
+              </div>
+            </div>
+            ${visible.length ? visible.map(c => {
+              const linked = leadsByContact[c.id] || [];
+              const activeCnt = linked.filter(l => !["WON", "LOST", "CLOSED"].includes(String(l.status || "").toUpperCase())).length;
+              return `
+                <div class="contact-card" data-open-contact="${escapeHTML(c.id)}" style="cursor:pointer">
+                  <div class="contact-top">
+                    <div>
+                      <div class="contact-name">${escapeHTML(c.fullName)}</div>
+                      <div class="meta">${escapeHTML(c.phone || "-")} · ${escapeHTML(c.city || "Tanpa Kota")}</div>
+                    </div>
+                    <span class="pill-src">${escapeHTML(c.source || "Lainnya")}</span>
+                  </div>
+                  <div class="row" style="justify-content:space-between;margin-top:8px">
+                    <span class="muted">Lead aktif: ${activeCnt} (total ${linked.length})</span>
+                    <span class="badge">Detail →</span>
+                  </div>
+                </div>
+              `;
+            }).join("") : `<div class="card"><div class="muted">Belum ada kontak yang cocok dengan filter.</div></div>`}
+            ${filtered.length > visible.length ? `
+              <button class="btn" style="width:100%;margin-bottom:12px" id="cLoadMore">
+                Tampilkan Lebih Banyak (${visible.length} dari ${filtered.length})
+              </button>
+            ` : ""}
+          `;
+
+          document.getElementById("cAddBtn").onclick = () => {
+            contactState.editingId = null;
+            contactState.duplicateMatch = null;
+            contactState.duplicateBypassed = false;
+            contactState.view = "form";
+            render();
+          };
+          document.getElementById("cSearch").oninput = (e) => {
+            contactState.search = e.target.value;
+            contactState.limit = 30;
+            render();
+          };
+          document.getElementById("cFilterCity").onchange = (e) => {
+            contactState.city = e.target.value;
+            contactState.limit = 30;
+            render();
+          };
+          document.getElementById("cFilterSource").onchange = (e) => {
+            contactState.source = e.target.value;
+            contactState.limit = 30;
+            render();
+          };
+          document.querySelectorAll("[data-open-contact]").forEach(el => {
+            el.onclick = () => {
+              contactState.selectedId = el.getAttribute("data-open-contact");
+              contactState.deleteConfirmId = null;
+              contactState.view = "detail";
+              render();
+            };
+          });
+          const loadMore = document.getElementById("cLoadMore");
+          if (loadMore) {
+            loadMore.onclick = () => {
+              contactState.limit += 30;
+              render();
+            };
+          }
+        }
+      } else {        const titles = {
           contacts: "Contacts & Leads",
           garage: "Garage Inventory",
           treasury: "Treasury & Commission",
